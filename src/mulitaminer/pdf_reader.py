@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,21 +30,27 @@ class ExtractedDoc:
     backend: str = "pypdfium2"
 
 
+# pdfium is not thread-safe, not even across different documents; the web
+# server reads PDFs from several worker threads at once.
+_PDFIUM_LOCK = threading.Lock()
+
+
 def _extract_pages(path: Path) -> list[str]:
     import pypdfium2 as pdfium
 
     pages: list[str] = []
-    doc = pdfium.PdfDocument(path)
-    try:
-        for page in doc:
-            textpage = page.get_textpage()
-            try:
-                pages.append(textpage.get_text_range() or "")
-            finally:
-                textpage.close()
-            page.close()
-    finally:
-        doc.close()
+    with _PDFIUM_LOCK:
+        doc = pdfium.PdfDocument(path)
+        try:
+            for page in doc:
+                textpage = page.get_textpage()
+                try:
+                    pages.append(textpage.get_text_range() or "")
+                finally:
+                    textpage.close()
+                page.close()
+        finally:
+            doc.close()
     return pages
 
 
