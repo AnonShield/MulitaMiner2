@@ -69,6 +69,27 @@ def test_end_to_end_run_with_fake_llm(tmp_path):
     assert data[0]["host"]  # recovered from the report preamble
 
 
+class SkipFirstClient(EchoClient):
+    """Never answers block 0, so it ends up unrecovered."""
+
+    def extract(self, system_prompt, user_content, response_model, usage=None):
+        import re
+
+        return super().extract(system_prompt, re.sub(r"### BLOCK 0\b", "### SKIP", user_content),
+                               response_model, usage)
+
+
+def test_unrecovered_blocks_are_named_in_run_json(tmp_path):
+    config = RunConfig(input_path=BASELINE_PDF, scanner="openvas", model="deepseek",
+                       output_dir=tmp_path, limit=3)
+    _, run_dir = run(config, client=SkipFirstClient())
+    run_meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    assert run_meta["drops"]["unrecovered"] == 1
+    # OpenVAS opens a block with "High (CVSS: 7.5)"; the name is the next line.
+    assert run_meta["unrecovered_blocks"] == [
+        {"id": 0, "title": "NVT: SMTP too long line", "host": "127.0.0.1", "port": 25}]
+
+
 def test_no_intermediate_files_without_debug(tmp_path):
     config = RunConfig(
         input_path=BASELINE_PDF,

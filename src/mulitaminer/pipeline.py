@@ -19,7 +19,7 @@ from pathlib import Path
 from mulitaminer import settings
 from mulitaminer.extraction import extract_blocks
 from mulitaminer.llm import FatalLLMError, LLMClient, get_model
-from mulitaminer.models import RunResult, TokenUsage, full_drops, full_retries
+from mulitaminer.models import Block, RunResult, TokenUsage, full_drops, full_retries
 from mulitaminer.pdf_reader import extract_pdf
 from mulitaminer.scanner_engine import get_scanner, scanner_for
 from mulitaminer.exporters import get_exporter
@@ -62,6 +62,19 @@ class RunConfig:
             "debug": self.debug,
             "limit": self.limit,
         }
+
+
+# Words that make up a marker line like "High (CVSS: 7.5)" without naming anything.
+_MARKER_WORDS = re.compile(r"(?i)\b(critical|high|medium|low|log|info|informational|cvss)\b")
+
+
+def lost_block(block: Block) -> dict:
+    """Where to find an unrecovered block in the PDF: its name, taken from the
+    block's opening (no model involved), plus host and port."""
+    lines = [ln.strip() for ln in block.text.splitlines() if ln.strip()][:2]
+    named = [ln for ln in lines if re.search(r"[A-Za-z]", _MARKER_WORDS.sub("", ln))]
+    title = (named or lines or [""])[0]
+    return {"id": block.id, "title": title[:120], "host": block.host, "port": block.port}
 
 
 def _slug(text: str) -> str:
@@ -170,9 +183,10 @@ def run(config: RunConfig, client: LLMClient | None = None,
         debug_sink: list | None = [] if config.debug else None
         drops: Counter = Counter()
         retries: Counter = Counter()
+        lost: list[Block] = []
         records, warnings, negation_flags = extract_blocks(
             blocks, profile, client, usage, debug_sink,
-            progress=progress, drops=drops, retries=retries)
+            progress=progress, drops=drops, retries=retries, lost=lost)
         raw_count = len(records)
         raw_records = list(records)
         records, merge_log = profile.consolidate(records)
@@ -217,6 +231,7 @@ def run(config: RunConfig, client: LLMClient | None = None,
                     "duration_s": result.duration_s,
                     "warnings": warnings,
                     "drops": full_drops(drops),
+                    "unrecovered_blocks": [lost_block(b) for b in lost],
                     "retries": full_retries(retries),
                     "merge_log": merge_log,
                     "negation_flags": negation_flags,

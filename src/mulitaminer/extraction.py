@@ -85,14 +85,16 @@ def extract_blocks(
     progress: Progress | None = None,
     drops: Counter | None = None,
     retries: Counter | None = None,
+    lost: list[Block] | None = None,
 ) -> tuple[list[VulnRecord], list[str], list[dict]]:
     """Extract every block; returns (records ordered by block id, warnings,
     negation flags).
 
     drops, if given, is tallied by category (unknown_id, duplicate_id,
     validation_error, unrecovered); retries is tallied by chunk-failure reason
-    (bad_json, bad_shape). Both feed the run summary. Negation flags come from
-    the flag-only gate in mulitaminer.negation, run against the source blocks."""
+    (bad_json, bad_shape). Both feed the run summary. lost, if given, receives
+    the unrecovered blocks. Negation flags come from the flag-only gate in
+    mulitaminer.negation, run against the source blocks."""
     progress = progress or NULL_PROGRESS
     if drops is None:
         drops = Counter()
@@ -137,6 +139,8 @@ def extract_blocks(
 
     if pending:
         drops["unrecovered"] += len(pending)
+        if lost is not None:
+            lost.extend(pending)
     for block in pending:
         warnings.append(
             f"block {block.id} yielded no record after "
