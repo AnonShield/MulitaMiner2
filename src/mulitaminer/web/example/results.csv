@@ -15,26 +15,29 @@ Product: cpe:/a:openvas:openvas_manager:7.0
 Method: OpenVAS / Greenbone Vulnerability Manager Detection
 OID: 1.3.6.1.4.1.25623.1.0.103825)",,,OPENVAS
 SSL/TLS: Certificate Expired,The remote server's SSL/TLS certificate has already expired.,"Solution type: Mitigation
-Replace the SSL/TLS certificate by a new one.",,,MEDIUM,127.0.0.1,443.0,tcp,5.0,,,This script checks expiry dates of certificates associated with SSL/TLS-enabled services on the target and reports whether any have already expired.,"The certificate of the remote service expired on 2020-08-20 19:18:24.
+Replace the SSL/TLS certificate by a new one.",,,MEDIUM,127.0.0.1,443.0,tcp,5.0,,,"This script checks expiry dates of certificates associated with SSL/TLS-enabled services on the
+target and reports whether any have already expired.","The certificate of the remote service expired on 2020-08-20 19:18:24.
 Certificate details:
 subject ...: C=DE,L=Osnabrueck,O=OpenVAS Users,CN=218ffb30ff7a
 subject alternative names (SAN):
 None
 issued by .: C=DE,L=Osnabrueck,O=OpenVAS Users,OU=Certificate Authority for 218f
-,→fb30ff7a
+fb30ff7a
 serial ....: 5B7C65801F8422EBBDAD2299
 valid from : 2018-08-21 19:18:24 UTC
 valid until: 2020-08-20 19:18:24 UTC
 fingerprint (SHA-1): 6B34D170BC2D0EAE4DB2D6122E2DA7E94F0ADF6F
 fingerprint (SHA-256): A672ACF69BB0944271599E210BF04BF20736E3CCB5862FAF3EFAC9872
-,→41BC4B9",,,"Details: SSL/TLS: Certificate Expired
+41BC4B9",,,"Details: SSL/TLS: Certificate Expired
 OID:1.3.6.1.4.1.25623.1.0.103955
 Version used: $Revision: 11103 $",,,,OPENVAS
 Check if Mailserver answer to VRFY and EXPN requests,The Mailserver on this host answers to VRFY and/or EXPN requests.,"Solution type: Workaround
 Disable VRFY and/or EXPN on your Mailserver.
 For postfix add 'disable_vrfy_command=yes' in 'main.cf'.
 For Sendmail add the option 'O PrivacyOptions=goaway'.
-It is suggested that, if you really want to publish this type of information, you use a mechanism that legitimate users actually know about, such as Finger or HTTP.",,http://cr.yp.to/smtp/vrfy.html,MEDIUM,127.0.0.1,25.0,tcp,5.0,,,"VRFY and EXPN ask the server for information about an address. They are inherently unusable through firewalls, gateways, mail exchangers for part-time hosts, etc.",'VRFY root' produces the following answer: 252 2.0.0 root,,,"Details: Check if Mailserver answer to VRFY and EXPN requests
+It is suggested that, if you really want to publish this type of information, you use a mechanism
+that legitimate users actually know about, such as Finger or HTTP.",,http://cr.yp.to/smtp/vrfy.html,MEDIUM,127.0.0.1,25.0,tcp,5.0,,,"VRFY and EXPN ask the server for information about an address. They are inherently unusable
+through firewalls, gateways, mail exchangers for part-time hosts, etc.",'VRFY root' produces the following answer: 252 2.0.0 root,,,"Details: Check if Mailserver answer to VRFY and EXPN requests
 OID:1.3.6.1.4.1.25623.1.0.100072
 Version used: $Revision: 13470 $",,,,OPENVAS
 SSL/TLS: Certificate Expired,The remote server's SSL/TLS certificate has already expired.,"Solution type: Mitigation
@@ -89,7 +92,8 @@ HTTP Security Headers Detection,All known security headers are being checked on 
 https://www.owasp.org/index.php/OWASP_Secure_Headers_Project#tab=Headers
 https://securityheaders.io/",LOG,127.0.0.1,443.0,tcp,0.0,,,,"Header Name Header Value
 ----------- ------------
-Content-Security-Policy : default-src 'self' 'unsafe-inline'; img-src 'self' blob:; frame-ancestors 'self'
+Content-Security-Policy : default-src 'self' 'unsafe-inline'; img-src 'self' bl
+ ,→ob:; frame-ancestors 'self'
 X-Frame-Options : SAMEORIGIN
 Missing Headers
 ---------------
@@ -111,12 +115,14 @@ Certificate details:
 subject ...: C=DE,L=Osnabrueck,O=OpenVAS Users,CN=218ffb30ff7a
 subject alternative names (SAN):
 None
-issued by .: C=DE,L=Osnabrueck,O=OpenVAS Users,OU=Certificate Authority for 218ffb30ff7a
+issued by .: C=DE,L=Osnabrueck,O=OpenVAS Users,OU=Certificate Authority for 218f
+fb30ff7a
 serial ....: 5B7C65801F8422EBBDAD2299
 valid from : 2018-08-21 19:18:24 UTC
 valid until: 2020-08-20 19:18:24 UTC
 fingerprint (SHA-1): 6B34D170BC2D0EAE4DB2D6122E2DA7E94F0ADF6F
-fingerprint (SHA-256): A672ACF69BB0944271599E210BF04BF20736E3CCB5862FAF3EFAC987241BC4B9",,,,,"Details: SSL/TLS: Collect and Report Certificate Details
+fingerprint (SHA-256): A672ACF69BB0944271599E210BF04BF20736E3CCB5862FAF3EFAC9872
+41BC4B9",,,,,"Details: SSL/TLS: Collect and Report Certificate Details
 OID:1.3.6.1.4.1.25623.1.0.103692
 Version used: $Revision: 13434 $",,OPENVAS
 SSL/TLS: HTTP Public Key Pinning (HPKP) Missing,The remote web server is not enforcing HPKP.,"Solution type: Workaround
@@ -128,7 +134,8 @@ HTTP-Banner:
 HTTP/1.1 303 See Other
 Connection: close
 Content-Length: ***replaced***
-Content-Security-Policy: default-src 'self' 'unsafe-inline'; img-src 'self' blob:; frame-ancestors 'self'
+Content-Security-Policy: default-src 'self' 'unsafe-inline'; img-src 'self' blob
+frame-ancestors 'self'
 X-Frame-Options: SAMEORIGIN
 Cache-Control: no-cache
 Expires: ***replaced***
@@ -146,7 +153,8 @@ HTTP-Banner:
 HTTP/1.1 303 See Other
 Connection: close
 Content-Length: ***replaced***
-Content-Security-Policy: default-src 'self' 'unsafe-inline'; img-src 'self' blob; frame-ancestors 'self'
+Content-Security-Policy: default-src 'self' 'unsafe-inline'; img-src 'self' blob
+frame-ancestors 'self'
 X-Frame-Options: SAMEORIGIN
 Cache-Control: no-cache
 Expires: ***replaced***
@@ -190,7 +198,7 @@ TLS_RSA_WITH_CAMELLIA_256_GCM_SHA384",,,,,"Details: SSL/TLS: Report Non Weak Cip
 OID:1.3.6.1.4.1.25623.1.0.103441
 Version used: $Revision: 4736 $",,OPENVAS
 SSL/TLS: Report Supported Cipher Suites,"This routine reports all SSL/TLS cipher suites accepted by a service.
-As the NVT 'SSL/TLS: Check Supported Cipher Suites' (OID: 1.3.6.1.4.1.25623.1.0.900234) might run into a timeout the actual reporting of all accepted cipher suites takes place in this NVT instead. The script preference 'Report timeout' allows you to configure if such an timeout is reported.",,,,LOG,127.0.0.1,443.0,tcp,0.0,,,,"No 'Strong' cipher suites accepted by this service via the TLSv1.1 protocol.
+As the NVT 'SSL/TLS: Check Supported Cipher Suites' (OID: 1.3.6.1.4.1.25623.1.0.900234) might run into a timeout the actual reporting of all accepted cipher suites takes place in this NVT instead. The script preference 'Report timeout' allows you to configure if such a timeout is reported.",,,,LOG,127.0.0.1,443.0,tcp,0.0,,,,"No 'Strong' cipher suites accepted by this service via the TLSv1.1 protocol.
 'Medium' cipher suites accepted by this service via the TLSv1.1 protocol:
 TLS_RSA_WITH_AES_256_CBC_SHA
 TLS_RSA_WITH_CAMELLIA_256_CBC_SHA
@@ -244,7 +252,8 @@ OID:1.3.6.1.4.1.25623.1.0.105091
 Version used: $Revision: 13153 $",,OPENVAS
 SMTP Server type and version,This detects the SMTP Server's type and version by connecting to the server and processing the buffer received.,,,,LOG,127.0.0.1,25.0,tcp,0.0,,,,"Remote SMTP server banner:
 220 9c89ef55d1a6.localdomain ESMTP Postfix
-The remote SMTP server is announcing the following available ESMTP commands (EHLO response) via an unencrypted connection:
+The remote SMTP server is announcing the following available ESMTP commands (EHL
+O response) via an unencrypted connection:
 8BITMIME, DSN, ENHANCEDSTATUSCODES, ETRN, PIPELINING, SIZE 10240000, VRFY",,,,,"Details: SMTP Server type and version
 OID:1.3.6.1.4.1.25623.1.0.10263
 Version used: $Revision: 14004 $",,OPENVAS
@@ -257,7 +266,7 @@ OMP protocol version request '<GET_VERSION/>', response: <version>7.0</version>"
 OID:1.3.6.1.4.1.25623.1.0.103825
 Version used: $Revision: 13874 $",,OPENVAS
 Service Detection with '<xml/>' Request,"This plugin performs service detection.
-This plugin is a complement of find_service.nasl. It sends a '<xml/>' request to the remaining unknown services and tries to identify them.",,,,LOG,127.0.0.1,9390.0,tcp,0.0,,,,A OpenVAS / Greenbone Vulnerability Manager supporting the OMP/GMP protocol seems to be running on this port.,,,,,"Details: Service Detection with '<xml/>' Request
+This plugin is a complement of find_service.nasl. It sends a '<xml/>' request to the remaining unknown services and tries to identify them.",,,,LOG,127.0.0.1,9390.0,tcp,0.0,,,,"A OpenVAS / Greenbone Vulnerability Manager supporting the OMP/GMP protocol seem ,→s to be running on this port.",,,,,"Details: Service Detection with '<xml/>' Request
 OID:1.3.6.1.4.1.25623.1.0.108198
 Version used: $Revision: 13874 $",,OPENVAS
 Services,"This routine attempts to guess which service is running on the remote ports. For instance, it searches for a web server which could listen on another port than 80 or 443 and makes this information available for other check routines.",,,,LOG,127.0.0.1,9390.0,tcp,0.0,,,,A TLScustom server answered on this port,,,,,"Details: Services
@@ -269,12 +278,14 @@ Certificate details:
 subject ...: C=DE,L=Osnabrueck,O=OpenVAS Users,CN=218ffb30ff7a
 subject alternative names (SAN):
 None
-issued by .: C=DE,L=Osnabrueck,O=OpenVAS Users,OU=Certificate Authority for 218ffb30ff7a
+issued by .: C=DE,L=Osnabrueck,O=OpenVAS Users,OU=Certificate Authority for 218f
+fb30ff7a
 serial ....: 5B7C65801F8422EBBDAD2299
 valid from : 2018-08-21 19:18:24 UTC
 valid until: 2020-08-20 19:18:24 UTC
 fingerprint (SHA-1): 6B34D170BC2D0EAE4DB2D6122E2DA7E94F0ADF6F
-fingerprint (SHA-256): A672ACF69BB0944271599E210BF04BF20736E3CCB5862FAF3EFAC987241BC4B9",,,,,"Details: SSL/TLS: Collect and Report Certificate Details
+fingerprint (SHA-256): A672ACF69BB0944271599E210BF04BF20736E3CCB5862FAF3EFAC9872
+41BC4B9",,,,,"Details: SSL/TLS: Collect and Report Certificate Details
 OID:1.3.6.1.4.1.25623.1.0.103692
 Version used: $Revision: 13434 $",,OPENVAS
 SSL/TLS: Perfect Forward Secrecy Cipher Suites Missing,The remote service is missing support for SSL/TLS cipher suites supporting Perfect Forward Secrecy.,,,,LOG,127.0.0.1,9390.0,tcp,0.0,,,,The remote service does not support perfect forward secrecy cipher suites.,,,,,"Details: SSL/TLS: Perfect Forward Secrecy Cipher Suites Missing
@@ -382,17 +393,23 @@ No 'Weak' cipher suites accepted by this service via the TLSv1.2 protocol.
 No 'Null' cipher suites accepted by this service via the TLSv1.2 protocol.
 No 'Anonymous' cipher suites accepted by this service via the TLSv1.2 protocol.",,,,,"Details: SSL/TLS: Report Supported Cipher Suites
 OID:1.3.6.1.4.1.25623.1.0.802067
-Version used: $Revision: 11108 $",,OPENVAS
+Version used: $Revision: 11108 $
+[ return to 127.0.0.1 ]
+Log general/CPE-T",,OPENVAS
 CPE Inventory,"This routine uses information collected by other routines about CPE identities of operating systems, services and applications detected during the scan.",,,http://cpe.mitre.org/,LOG,127.0.0.1,,,0.0,,,,"127.0.0.1|cpe:/a:greenbone:greenbone_security_assistant:7.0.3
 127.0.0.1|cpe:/a:openvas:openvas_manager:7.0
 127.0.0.1|cpe:/a:postfix:postfix
 127.0.0.1|cpe:/o:linux:linux_kernel:2.6.32",,,,,"Details: CPE Inventory
 OID:1.3.6.1.4.1.25623.1.0.810002
-Version used: $Revision: 14324 $",,OPENVAS
-OS Detection Consolidation and Reporting,This script consolidates the OS information detected by several NVTs and tries to find the best matching OS. Furthermore it reports all previously collected information leading to this best matching OS. It also reports possible additional information which might help to improve the OS detection. If any of this information is wrong or could be improved please consider to report these to the referenced community portal.,,,https://community.greenbone.net/c/vulnerability-tests,LOG,127.0.0.1,,tcp,0.0,,,,"Best matching OS:
+Version used: $Revision: 14324 $
+[ return to 127.0.0.1 ]
+Log general/tcp",,OPENVAS
+OS Detection Consolidation and Reporting,"This script consolidates the OS information detected by several NVTs and tries to find the best matching OS.
+Furthermore it reports all previously collected information leading to this best matching OS. It also reports possible additional information which might help to improve the OS detection.
+If any of this information is wrong or could be improved please consider to report these to the referenced community portal.",,,https://community.greenbone.net/c/vulnerability-tests,LOG,127.0.0.1,,tcp,0.0,,,,"Best matching OS:
 OS: Linux 2.6.32
 CPE: cpe:/o:linux:linux_kernel:2.6.32
-Found by NVT: 1.3.6.1.4.1.25623.1.0.108021 (Nmap OS Identification (NASL wrapper))
+Found by NVT: 1.3.6.1.4.1.25623.1.0.108021 (Nmap OS Identification (NASL wrapper,→))
 Concluded from Nmap TCP/IP fingerprinting:
 OS details: Linux 2.6.32
 OS CPE: cpe:/o:linux:linux_kernel:2.6.32
@@ -407,4 +424,6 @@ Version used: $Revision: 14244 $",,OPENVAS
 Traceroute,"A traceroute from the scanning server to the target system was conducted. This traceroute is provided primarily for informational value only. In the vast majority of cases, it does not represent a vulnerability. However, if the displayed traceroute contains any private addresses that should not have been publicly visible, then you have an issue you need to correct.",Block unwanted packets from escaping your network.,,,LOG,127.0.0.1,,tcp,0.0,,,,"Here is the route from 127.0.0.1 to 127.0.0.1:
 127.0.0.1",,,,,"Details: Traceroute
 OID:1.3.6.1.4.1.25623.1.0.51662
-Version used: $Revision: 10411 $",,OPENVAS
+Version used: $Revision: 10411 $
+[ return to 127.0.0.1 ]
+This file was automatically generated.",,OPENVAS

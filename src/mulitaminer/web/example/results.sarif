@@ -7,7 +7,7 @@
         "driver": {
           "name": "MulitaMiner",
           "version": "2.0.0a1",
-          "informationUri": "https://github.com/INARI18/MulitaMiner2",
+          "informationUri": "https://github.com/AnonShield/MulitaMiner2",
           "rules": [
             {
               "id": "OPENVAS-SMTP-too-long-line",
@@ -64,7 +64,7 @@
                 "text": "Check if Mailserver answer to VRFY and EXPN requests"
               },
               "help": {
-                "text": "Solution type: Workaround\nDisable VRFY and/or EXPN on your Mailserver.\nFor postfix add 'disable_vrfy_command=yes' in 'main.cf'.\nFor Sendmail add the option 'O PrivacyOptions=goaway'.\nIt is suggested that, if you really want to publish this type of information, you use a mechanism that legitimate users actually know about, such as Finger or HTTP."
+                "text": "Solution type: Workaround\nDisable VRFY and/or EXPN on your Mailserver.\nFor postfix add 'disable_vrfy_command=yes' in 'main.cf'.\nFor Sendmail add the option 'O PrivacyOptions=goaway'.\nIt is suggested that, if you really want to publish this type of information, you use a mechanism\nthat legitimate users actually know about, such as Finger or HTTP."
               },
               "properties": {
                 "security-severity": "5.0",
@@ -778,7 +778,7 @@
           "ruleIndex": 14,
           "level": "note",
           "message": {
-            "text": "This routine reports all SSL/TLS cipher suites accepted by a service.\nAs the NVT 'SSL/TLS: Check Supported Cipher Suites' (OID: 1.3.6.1.4.1.25623.1.0.900234) might run into a timeout the actual reporting of all accepted cipher suites takes place in this NVT instead. The script preference 'Report timeout' allows you to configure if such an timeout is reported."
+            "text": "This routine reports all SSL/TLS cipher suites accepted by a service.\nAs the NVT 'SSL/TLS: Check Supported Cipher Suites' (OID: 1.3.6.1.4.1.25623.1.0.900234) might run into a timeout the actual reporting of all accepted cipher suites takes place in this NVT instead. The script preference 'Report timeout' allows you to configure if such a timeout is reported."
           },
           "properties": {
             "severity": "LOG",
@@ -1306,7 +1306,7 @@
           "ruleIndex": 23,
           "level": "note",
           "message": {
-            "text": "This script consolidates the OS information detected by several NVTs and tries to find the best matching OS. Furthermore it reports all previously collected information leading to this best matching OS. It also reports possible additional information which might help to improve the OS detection. If any of this information is wrong or could be improved please consider to report these to the referenced community portal."
+            "text": "This script consolidates the OS information detected by several NVTs and tries to find the best matching OS.\nFurthermore it reports all previously collected information leading to this best matching OS. It also reports possible additional information which might help to improve the OS detection.\nIf any of this information is wrong or could be improved please consider to report these to the referenced community portal."
           },
           "properties": {
             "severity": "LOG",
