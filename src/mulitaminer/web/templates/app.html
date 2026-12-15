@@ -76,7 +76,10 @@
       <div class="estimate" id="estimate" hidden aria-live="polite">
         <p id="est-main"></p>
         <ul id="est-files"></ul>
-        <p class="hint" id="est-basis">{{ t.est_basis.format(n=estimate.runs, pin='%.2f' % estimate.price[0], pout='%.2f' % estimate.price[1]) }}</p>
+        <details class="est-basis" id="est-basis" hidden>
+          <summary>{{ t.est_note }} <span class="more">{{ t.est_more }}</span></summary>
+          <p>{{ t.est_basis.format(n=estimate.runs, pin='%.2f' % estimate.price[0], pout='%.2f' % estimate.price[1]) }}</p>
+        </details>
       </div>
 
       <div class="submit">
@@ -216,6 +219,7 @@
   const EST = {{ estimate | tojson }};
   const estBox = document.getElementById('estimate'), estMain = document.getElementById('est-main');
   const estFiles = document.getElementById('est-files'), scannerSel = document.getElementById('scanner');
+  const estBasis = document.getElementById('est-basis');
   const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
   const money = x => x >= 1 ? x.toFixed(2) : x.toPrecision(2);
   const dur = s => s < 60 ? fmt(T.est_secs, {n: Math.round(s)}) : fmt(T.est_mins, {n: Math.round(s / 60)});
@@ -229,6 +233,7 @@
   };
   const drawEstimate = () => {
     estBox.hidden = counts === null;
+    estBasis.hidden = true;
     estFiles.replaceChildren();
     estBox.classList.remove('warn');
     if (counts === null) return;
@@ -250,6 +255,7 @@
                              c2: money(n * (i1 * p.price_in + o1 * p.price_out) / 1e6)})
       : T.est_nocost;
     estMain.textContent = fmt(T.est_main, {n, t1: dur(n * s0), t2: dur(n * s1), cost});
+    estBasis.hidden = false;
   };
   const estimate = () => {
     const files = [...input.files], seq = ++estSeq;
