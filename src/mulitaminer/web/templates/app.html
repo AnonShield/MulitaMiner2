@@ -76,7 +76,7 @@
       <div class="estimate" id="estimate" hidden aria-live="polite">
         <p id="est-main"></p>
         <ul id="est-files"></ul>
-        <p class="hint" id="est-basis">{{ t.est_basis.format(n=estimate.runs) }}</p>
+        <p class="hint" id="est-basis">{{ t.est_basis.format(n=estimate.runs, pin='%.2f' % estimate.price[0], pout='%.2f' % estimate.price[1]) }}</p>
       </div>
 
       <div class="submit">

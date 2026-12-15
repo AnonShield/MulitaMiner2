@@ -218,7 +218,9 @@ def create_app(data_dir: Path | None = None, models: list[str] | None = None,
             "scanners": [scanner_view(s) for s in sorted(all_scanners())],
             "models": [model_view(profiles[m]) for m in models],
             "custom": CUSTOM, "profile_template": PROFILE_TEMPLATE,
-            "error": error, "values": values, "estimate": ESTIMATE,
+            "error": error, "values": values,
+            # The notice under the estimate quotes DeepSeek's price as its profile has it.
+            "estimate": ESTIMATE | {"price": (profiles["deepseek"].price_in, profiles["deepseek"].price_out)},
         }
 
     @app.get("/")

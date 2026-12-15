@@ -357,6 +357,8 @@ def test_estimate_counts_blocks_per_scanner_and_stores_nothing(client, tmp_path)
     assert first["blocks"]["openvas"] == 34 and set(first["blocks"]) == set(all_scanners())
     assert second == {"error": True}   # not a readable PDF
     assert not any((tmp_path / "jobs").iterdir())
+    notice = client.get("/app?lang=en").text
+    assert "$0.15 in / $0.60 out per 1M tokens is its off-peak rate" in notice
 
 
 def test_estimate_is_rate_limited(client):
