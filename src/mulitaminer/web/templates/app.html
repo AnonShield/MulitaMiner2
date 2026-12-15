@@ -73,6 +73,12 @@
         <p class="hint" id="key-hint">{{ t.f_key_hint }}</p>
       </div>
 
+      <div class="estimate" id="estimate" hidden aria-live="polite">
+        <p id="est-main"></p>
+        <ul id="est-files"></ul>
+        <p class="hint" id="est-basis">{{ t.est_basis.format(n=estimate.runs) }}</p>
+      </div>
+
       <div class="submit">
         <button type="submit" class="btn btn-primary btn-lg" id="submit">{{ t.f_submit }}</button>
         <p class="hint">{{ t.f_submit_hint.format(h=retention_h) }}</p>
@@ -167,6 +173,7 @@
       picked.querySelector('.fname').textContent = T.f_drop_many.replace('{n}', files.length);
       picked.querySelector('.fsize').textContent = files.map(f => f.name).join(' · ');
     }
+    estimate();
   };
   input.addEventListener('change', show);
   ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
@@ -202,6 +209,64 @@
     document.getElementById('profile_json').focus();
   });
   key.addEventListener('focus', () => { if (key.readOnly) { note.classList.add('flash'); setTimeout(() => note.classList.remove('flash'), 1600); } });
+
+  // Estimate: the server counts the finding blocks of each picked PDF for every
+  // scanner (nothing is stored); cost and time are the count for the chosen
+  // scanner times the per-finding ranges measured on DeepSeek runs.
+  const EST = {{ estimate | tojson }};
+  const estBox = document.getElementById('estimate'), estMain = document.getElementById('est-main');
+  const estFiles = document.getElementById('est-files'), scannerSel = document.getElementById('scanner');
+  const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
+  const money = x => x >= 1 ? x.toFixed(2) : x.toPrecision(2);
+  const dur = s => s < 60 ? fmt(T.est_secs, {n: Math.round(s)}) : fmt(T.est_mins, {n: Math.round(s / 60)});
+  let counts = null, names = [], estSeq = 0;   // counts: null | 'loading' | 'failed' | one entry per file
+  const prices = () => {
+    const o = model.selectedOptions[0];
+    try {
+      const p = JSON.parse(o.dataset.local === 'maybe' ? document.getElementById('profile_json').value : (o.dataset.json || '{}'));
+      return typeof p.price_in === 'number' && typeof p.price_out === 'number' ? p : null;
+    } catch (e) { return null; }
+  };
+  const drawEstimate = () => {
+    estBox.hidden = counts === null;
+    estFiles.replaceChildren();
+    estBox.classList.remove('warn');
+    if (counts === null) return;
+    if (typeof counts === 'string') { estMain.textContent = counts === 'loading' ? T.est_reading : T.est_fail; return; }
+    if (!scannerSel.value) { estMain.textContent = T.est_scanner; return; }
+    const s = scannerSel.value, notes = [];
+    let n = 0;
+    counts.forEach((f, i) => {
+      if (f.error) notes.push(fmt(T.est_file_err, {f: names[i]}));
+      else if (!f.blocks[s]) notes.push(fmt(T.est_file_none, {f: names[i]}));
+      else n += f.blocks[s];
+    });
+    estFiles.replaceChildren(...notes.map(x => Object.assign(document.createElement('li'), {textContent: x})));
+    estBox.classList.toggle('warn', notes.length > 0);
+    if (!n) { estMain.textContent = counts.every(f => f.error) ? '' : T.est_none; return; }
+    const p = prices(), [i0, i1] = EST.tokens_in, [o0, o1] = EST.tokens_out, [s0, s1] = EST.seconds;
+    const cost = model.selectedOptions[0].dataset.local === 'yes' ? T.est_local
+      : p ? fmt(T.est_cost, {c1: money(n * (i0 * p.price_in + o0 * p.price_out) / 1e6),
+                             c2: money(n * (i1 * p.price_in + o1 * p.price_out) / 1e6)})
+      : T.est_nocost;
+    estMain.textContent = fmt(T.est_main, {n, t1: dur(n * s0), t2: dur(n * s1), cost});
+  };
+  const estimate = () => {
+    const files = [...input.files], seq = ++estSeq;
+    names = files.map(f => f.name);
+    counts = files.length ? 'loading' : null;
+    drawEstimate();
+    if (!files.length) return;
+    const body = new FormData();
+    files.forEach(f => body.append('report', f));
+    fetch('/api/estimate', {method: 'POST', body})
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(j => { if (seq === estSeq) { counts = j.files; drawEstimate(); } })
+      .catch(() => { if (seq === estSeq) { counts = 'failed'; drawEstimate(); } });
+  };
+  scannerSel.addEventListener('change', drawEstimate);
+  model.addEventListener('change', drawEstimate);
+  document.getElementById('profile_json').addEventListener('input', drawEstimate);
 
   document.getElementById('toggle-key').addEventListener('click', function () {
     const hidden = key.type === 'password';

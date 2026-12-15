@@ -37,17 +37,23 @@
       <div class="tile"><div class="v">{{ '%d:%02d' % (job.duration_s // 60, job.duration_s % 60) if job.duration_s else '' }}</div><div class="l">{{ t.t_dur }}</div></div>
       <div class="tile"><div class="v">{{ '$%.4f' % job.cost_usd if job.cost_usd else '0' }}</div><div class="l">{{ t.t_cost }}</div></div>
     </div>
+    {% set lost = job.total_blocks - job.done_blocks %}
+    <div class="quality{% if lost %} warn{% endif %}">
+      <p>{% if lost %}{{ t.qs_some.format(got=job.done_blocks, n=job.total_blocks) }} {{ t.qs_missing.format(k=lost) }}{% else %}{{ t.qs_all.format(n=job.total_blocks) }}{% endif %}{% if job.records is not none and job.records < job.done_blocks %} {{ t.qs_merged.format(r=job.records) }}{% endif %}</p>
+      {% if missing %}<ul>{% for m in missing %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
+    </div>
     <div class="actions">
-      <a class="btn btn-primary" href="{{ dl }}/xlsx">{{ t.dl }} XLSX</a>
-      <a class="btn btn-primary" href="{{ dl }}/csv">{{ t.dl }} CSV</a>
-      <a class="btn btn-primary" href="{{ dl }}/json">{{ t.dl }} JSON</a>
+      <a class="btn btn-primary" href="{{ dl }}/xlsx" data-preview="XLSX">XLSX</a>
+      <a class="btn btn-primary" href="{{ dl }}/csv" data-preview="CSV">CSV</a>
+      <a class="btn btn-primary" href="{{ dl }}/json" data-preview="JSON">JSON</a>
       {% if example_pdf %}<a class="btn btn-ghost" href="/example/input.pdf">{{ t.ex_pdf }}</a>{% endif %}
       <a class="btn btn-ghost" href="/app">{% if example %}{{ t.cta_extract }}{% else %}{{ t.j_another }}{% endif %}</a>
     </div>
+    <p class="hint">{{ t.j_preview }}</p>
     <p class="lb" style="margin-top:1.3rem">{{ t.j_also }}</p>
     <div class="chips">
       {% for slug, (file, label) in downloads.items() if slug not in ('xlsx', 'csv', 'json') %}
-      <a class="chip" href="{{ dl }}/{{ slug }}">{{ label }}<svg class="ic" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.5v6M5.5 8l2.5 2.5L10.5 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a class="chip" href="{{ dl }}/{{ slug }}" data-preview="{{ label }}">{{ label }}<svg class="ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></a>
       {% endfor %}
     </div>
     <p class="hint">{{ t.j_also_p }}</p>
@@ -74,6 +80,19 @@
   </ol>
 </section>
 </div>
+
+{% if job.status == 'done' %}
+<dialog class="cite-dialog preview" id="preview" aria-labelledby="preview-title">
+  <div class="citehead"><div><span class="kick" id="preview-kick"></span><h3 id="preview-title"></h3></div>
+    <button type="button" class="btn btn-ghost" id="preview-close" aria-label="{{ t.cite_close }}">✕</button></div>
+  <div class="preview-tools" id="preview-tools" hidden>
+    <div class="chips" id="preview-sev"></div>
+    <input type="search" id="preview-filter" placeholder="{{ t.prev_filter }}" aria-label="{{ t.prev_filter }}">
+  </div>
+  <div class="preview-body" id="preview-body"></div>
+  <div class="actions"><a class="btn btn-primary" id="preview-dl" href="#"></a></div>
+</dialog>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -107,6 +126,145 @@
     if (atBottom) term.scrollTop = term.scrollHeight;
   };
   renderLog({{ job.log | tojson }});
+
+  // A format button opens a preview of that file; its download is inside the
+  // modal. Modified clicks (new tab, save) still download directly.
+  const pv = $('preview');
+  if (pv) {
+    const body = $('preview-body'), tools = $('preview-tools'), sevBox = $('preview-sev'), filter = $('preview-filter');
+    const SEV = ['critical', 'high', 'medium', 'low', 'info', 'informational', 'log', 'none'];
+    const rank = s => { const i = SEV.indexOf(String(s).toLowerCase()); return i < 0 ? SEV.length : i; };
+    const parseCSV = text => {
+      const rows = []; let row = [], cell = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else if (c === '"') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') {
+          if (c === '\r' && text[i + 1] === '\n') i++;
+          row.push(cell); rows.push(row); row = []; cell = '';
+        } else cell += c;
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(r => r.length > 1 || r[0]);
+    };
+    const showTable = text => {
+      const rows = parseCSV(text.replace(/^﻿/, '')), head = rows.shift() || [];
+      const si = head.findIndex(h => /(^|\.)severity$/i.test(h));
+      let col = -1, dir = 1, sev = null;
+      const counts = {};
+      if (si >= 0) rows.forEach(r => { const s = r[si] || '?'; counts[s] = (counts[s] || 0) + 1; });
+      sevBox.innerHTML = Object.keys(counts).sort((a, b) => rank(a) - rank(b))
+        .map(s => `<button type="button" class="chip" data-sev="${esc(s)}">${counts[s]} ${esc(s.toLowerCase())}</button>`).join('');
+      body.innerHTML = `<table class="preview-table"><thead><tr>${head.map((h, i) => `<th data-i="${i}">${esc(h)}</th>`).join('')}</tr></thead><tbody></tbody></table>`;
+      const tbody = body.querySelector('tbody');
+      const draw = () => {
+        const q = filter.value.trim().toLowerCase();
+        let shown = rows.filter(r => (sev === null || (r[si] || '?') === sev) && (!q || r.join(' ').toLowerCase().includes(q)));
+        if (col >= 0) shown = shown.slice().sort((a, b) => dir * (col === si ? rank(a[si]) - rank(b[si])
+          : String(a[col] || '').localeCompare(String(b[col] || ''), undefined, {numeric: true})));
+        tbody.innerHTML = shown.map(r => `<tr>${head.map((_, i) => `<td><div>${esc(r[i] || '')}</div></td>`).join('')}</tr>`).join('');
+        $('preview-kick').textContent = shown.length === rows.length ? T.prev_records.replace('{n}', rows.length)
+          : T.prev_shown.replace('{n}', shown.length).replace('{t}', rows.length);
+        body.querySelectorAll('th').forEach(th => { th.dataset.sort = +th.dataset.i === col ? (dir > 0 ? 'asc' : 'desc') : ''; });
+      };
+      body.querySelector('thead').addEventListener('click', ev => {
+        const th = ev.target.closest('th'); if (!th) return;
+        dir = +th.dataset.i === col ? -dir : 1; col = +th.dataset.i; draw();
+      });
+      tbody.addEventListener('click', ev => { const tr = ev.target.closest('tr'); if (tr) tr.classList.toggle('open'); });
+      sevBox.onclick = ev => {
+        const b = ev.target.closest('[data-sev]'); if (!b) return;
+        sev = sev === b.dataset.sev ? null : b.dataset.sev;
+        sevBox.querySelectorAll('[data-sev]').forEach(x => x.classList.toggle('on', x.dataset.sev === sev));
+        draw();
+      };
+      filter.oninput = draw;
+      tools.hidden = false;
+      draw();
+    };
+    // JSON: the path down to the record list (the largest list of objects; in
+    // SARIF the results, not the rule catalogue) starts open, each record starts
+    // collapsed and is rendered only when opened (a report can hold thousands).
+    const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    const isRecords = v => Array.isArray(v) && v.length > 1 && v.every(isObj);
+    const pathTo = (v, pred, path = []) => {
+      if (!v || typeof v !== 'object') return null;
+      const here = [...path, v];
+      let best = pred(v) ? here : null;
+      for (const c of Object.values(v)) {
+        const p = pathTo(c, pred, here);
+        if (p && (!best || p[p.length - 1].length >= best[best.length - 1].length)) best = p;
+      }
+      return best;
+    };
+    let onPath = new Set();
+    const label = v => {
+      if (!isObj(v)) return '';
+      const name = v.Name || v.name || v.title || v['definition.name'] || (isObj(v.message) && v.message.text) || v.ruleId;
+      const sev = v.severity || v.level || v['definition.severity'];
+      return [sev, name].filter(x => typeof x === 'string' && x).join(' · ');
+    };
+    const node = (key, v, isRecord) => {
+      const k = key === '' ? '' : `<span class="jk">${esc(key)}</span>`;
+      if (v === null || typeof v !== 'object') {
+        const div = document.createElement('div');
+        div.className = 'jl';
+        div.innerHTML = (k ? k + ': ' : '') + `<span class="jv ${typeof v === 'string' ? 'js' : ''}">${esc(typeof v === 'string' ? v : JSON.stringify(v))}</span>`;
+        return div;
+      }
+      const d = document.createElement('details'), s = document.createElement('summary'), lab = isRecord ? label(v) : '';
+      const n = Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v).length}}`;
+      s.innerHTML = `${k} <span class="jm">${n}</span>${lab ? ` <span class="jlab">${esc(lab)}</span>` : ''}`;
+      d.append(s);
+      const fill = () => {
+        if (d.dataset.filled) return;
+        d.dataset.filled = '1';
+        const rec = isRecords(v);
+        Object.entries(v).forEach(([ck, cv]) => d.append(node(ck, cv, rec)));
+      };
+      d.addEventListener('toggle', () => { if (d.open) fill(); });
+      if (onPath.has(v)) { d.open = true; fill(); }
+      return d;
+    };
+    const showJSON = text => {
+      const data = JSON.parse(text), path = pathTo(data, isRecords) || [];
+      onPath = new Set(path);
+      $('preview-kick').textContent = path.length ? T.prev_records.replace('{n}', path[path.length - 1].length) : '';
+      const tree = node('', data, false);
+      tree.open = true;
+      body.innerHTML = '';
+      body.append(tree);
+    };
+    let seq = 0;
+    const open = async a => {
+      const href = a.getAttribute('href'), slug = href.split('/').pop(), n = ++seq;
+      $('preview-title').textContent = a.dataset.preview;
+      $('preview-kick').textContent = '';
+      $('preview-dl').href = href;
+      $('preview-dl').textContent = T.dl + ' ' + a.dataset.preview;
+      tools.hidden = true; filter.value = ''; sevBox.innerHTML = '';
+      body.textContent = T.prev_loading;
+      pv.showModal();
+      try {
+        // The XLSX holds the same rows and columns as the CSV, which a browser can read.
+        const r = await fetch(slug === 'xlsx' ? href.replace(/xlsx$/, 'csv') : href, {cache: 'no-store'});
+        if (!r.ok) throw new Error(r.status);
+        const text = await r.text();
+        if (n !== seq) return;
+        ['xlsx', 'csv', 'cais'].includes(slug) ? showTable(text) : showJSON(text);
+      } catch (e) { if (n === seq) body.textContent = T.prev_error; }
+    };
+    document.querySelectorAll('[data-preview]').forEach(a => a.addEventListener('click', ev => {
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return;
+      ev.preventDefault();
+      open(a);
+    }));
+    $('preview-close').addEventListener('click', () => pv.close());
+    pv.addEventListener('click', ev => { if (ev.target === pv) pv.close(); });
+  }
+
   if (root.dataset.status === 'done' || root.dataset.status === 'failed') return;
   const tick = async () => {
     let j;

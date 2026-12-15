@@ -34,8 +34,10 @@ from openai import OpenAI
 
 from mulitaminer import settings
 from mulitaminer.llm import LLMClient, ModelProfile, profile_from_dict
+from mulitaminer.pdf_reader import extract_pdf
 from mulitaminer.pipeline import RunConfig
 from mulitaminer.pipeline import run as pipeline_run
+from mulitaminer.scanner_engine import all_scanners
 from mulitaminer.ui import Progress
 
 log = logging.getLogger(__name__)
@@ -192,6 +194,25 @@ def build_client(profile: ModelProfile, api_key: str | None, pin: str | None = N
         http_client=http_client,
     )
     return LLMClient(profile, transport=transport)
+
+
+def count_blocks(pdf: bytes) -> dict[str, int]:
+    """Finding blocks per scanner profile in an upload, for the form's
+    estimate. The PDF exists only in a temp file deleted right after reading."""
+    with tempfile.TemporaryDirectory(prefix="mulitaminer-estimate-") as tmp:
+        path = Path(tmp) / "report.pdf"
+        path.write_bytes(pdf)
+        text = extract_pdf(path).text
+    return {key: len(profile.segment(text)) for key, profile in all_scanners().items()}
+
+
+def lost_findings(run_json: bytes | None) -> list[str]:
+    """A 'name (host:port)' line for each block a run could not extract (run.json)."""
+    found = []
+    for b in json.loads(run_json).get("unrecovered_blocks", []) if run_json else []:
+        where = (b.get("host") or "") + (f":{b['port']}" if b.get("host") and b.get("port") else "")
+        found.append(f"{b['title']} ({where})" if where else b["title"])
+    return found
 
 
 def safe_stem(filename: str) -> str:
@@ -382,6 +403,8 @@ def build_example(pdf: Path, scanner: str, model: str, out_dir: Path,
                                            progress=JobProgress(None, job))
             for filename, _label in DOWNLOADS.values():
                 shutil.copyfile(run_dir / filename, out_dir / filename)
+            run_json = run_dir / "run.json"
+            missing = lost_findings(run_json.read_bytes() if run_json.is_file() else None)
             # The writers log absolute paths; the example is public, so no
             # temp dir (and no user name) from the machine that built it.
             log_lines = [line.replace(str(work), ".") for line in job.log]
@@ -392,7 +415,7 @@ def build_example(pdf: Path, scanner: str, model: str, out_dir: Path,
             "created_at": job.created_at, "total_blocks": job.total_blocks,
             "done_blocks": job.done_blocks, "records": len(result.records),
             "duration_s": result.duration_s, "cost_usd": round(result.usage.cost_usd, 4),
-            "log": log_lines}
+            "missing": missing, "log": log_lines}
     (out_dir / EXAMPLE_META).write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
 

@@ -21,7 +21,7 @@ from mulitaminer.llm import ModelProfile, all_models
 from mulitaminer.scanner_engine import all_scanners
 from mulitaminer.web.i18n import LANGS, pick_lang, strings
 from mulitaminer.web.jobs import (DOWNLOADS, EXAMPLE_DIR, EXAMPLE_META, Cleaner, JobStore, RateLimit,
-                                  Worker, custom_profile, fernet, job_id)
+                                  Worker, count_blocks, custom_profile, fernet, job_id, lost_findings)
 
 MEDIA = {".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
          ".csv": "text/csv", ".json": "application/json", ".sarif": "application/json"}
@@ -82,6 +82,12 @@ SCANNERS = {
     "acunetix": ("Acunetix 360", "Acunetix 360 / Invicti scan report"),
     "zap": ("OWASP ZAP", "ZAP traditional report, printed to PDF"),
 }
+# Per-finding ranges (min, max) across the 10 DeepSeek runs in
+# outputs/resultados_atuais/*/deepseek: the form multiplies them by the
+# report's block count and the chosen model's prices.
+ESTIMATE = {"runs": 10, "tokens_in": [378, 1711], "tokens_out": [226, 702], "seconds": [0.98, 3.27]}
+# Estimates per client address per hour: each one parses a whole PDF.
+ESTIMATES_PER_HOUR = 60
 # Union of the authors of the four MulitaMiner papers, in author order:
 # (name, affiliation, ORCID iD).
 TEAM = [
@@ -98,7 +104,9 @@ JS_KEYS = ("err_not_pdf", "err_too_big", "f_custom_id", "f_modelid", "f_served_l
            "hide", "f_uploading", "st_queued", "st_running", "st_done", "st_failed", "q_pos",
            "q_next", "starting", "findings", "stage_reading", "stage_segmenting",
            "stage_extracting", "recent_forget", "recent_open", "recent_none", "f_drop_many",
-           "p_json", "p_customize", "p_hint")
+           "p_json", "p_customize", "p_hint", "dl", "prev_loading", "prev_error", "prev_records", "prev_shown",
+           "est_reading", "est_fail", "est_scanner", "est_main", "est_cost", "est_nocost", "est_local",
+           "est_none", "est_file_none", "est_file_err", "est_secs", "est_mins")
 
 
 def _env_models() -> list[str]:
@@ -143,6 +151,7 @@ def create_app(data_dir: Path | None = None, models: list[str] | None = None,
     # Submissions per client address per hour (behind Caddy, uvicorn's
     # --proxy-headers makes request.client the real address).
     rate = RateLimit(rate_per_hour or int(os.getenv("MULITAMINER_WEB_RATE_PER_HOUR", "10")))
+    estimate_rate = RateLimit(ESTIMATES_PER_HOUR)
     # Jobs run concurrently (cloud models: the work happens at the provider);
     # local-model jobs still go one at a time, see Worker.
     workers = workers or int(os.getenv("MULITAMINER_WEB_WORKERS", "3"))
@@ -209,7 +218,7 @@ def create_app(data_dir: Path | None = None, models: list[str] | None = None,
             "scanners": [scanner_view(s) for s in sorted(all_scanners())],
             "models": [model_view(profiles[m]) for m in models],
             "custom": CUSTOM, "profile_template": PROFILE_TEMPLATE,
-            "error": error, "values": values,
+            "error": error, "values": values, "estimate": ESTIMATE,
         }
 
     @app.get("/")
@@ -247,7 +256,8 @@ def create_app(data_dir: Path | None = None, models: list[str] | None = None,
                "model_label": MODEL_LABELS.get(m["model"], m["model"]), "log": m.get("log", [])[-200:]}
         return render(request, "job.html", {"job": job, "token": "example", "downloads": DOWNLOADS,
                                             "dl": "/example/download", "example": True,
-                                            "example_pdf": (example_dir / "input.pdf").is_file()})
+                                            "example_pdf": (example_dir / "input.pdf").is_file(),
+                                            "missing": m.get("missing", [])})
 
     @app.get("/example/input.pdf")
     def example_pdf():
@@ -331,6 +341,26 @@ def create_app(data_dir: Path | None = None, models: list[str] | None = None,
             return RedirectResponse(f"/jobs/{tokens[0]}", status_code=303)
         return RedirectResponse(f"/batch/{'.'.join(tokens)}", status_code=303)
 
+    @app.post("/api/estimate")
+    def estimate(request: Request, report: list[UploadFile] = File(...)):
+        """Finding blocks per scanner for each picked PDF, before anything is
+        submitted. Nothing is stored and no job is created."""
+        if not estimate_rate.allow(request.client.host if request.client else "?"):
+            raise HTTPException(429, "Too many estimates; try again later.")
+        if len(report) > max_batch:
+            raise HTTPException(400, f"At most {max_batch} PDFs.")
+        files = []
+        for upload in report:
+            pdf = upload.file.read(max_bytes + 1)
+            if len(pdf) > max_bytes or not pdf.startswith(b"%PDF"):
+                files.append({"error": True})
+                continue
+            try:
+                files.append({"blocks": count_blocks(pdf)})
+            except Exception:  # an unreadable PDF is the upload's problem, not the server's
+                files.append({"error": True})
+        return {"files": files}
+
     def batch_jobs(tokens: str) -> list[tuple[str, object]]:
         """The jobs of a batch link, in order; a token the server no longer
         knows is skipped rather than failing the whole page."""
@@ -393,8 +423,11 @@ def create_app(data_dir: Path | None = None, models: list[str] | None = None,
     @app.get("/jobs/{token}")
     def job_page(request: Request, token: str):
         job = job_or_404(token)
+        # Finding names say whose network it is: they stay in the encrypted run dir.
+        missing = lost_findings(store.read_result(job, fernet(token), "run.json"))
         return render(request, "job.html", {"job": status_payload(job, token), "token": token,
-                                            "downloads": DOWNLOADS, "dl": f"/jobs/{token}/download"})
+                                            "downloads": DOWNLOADS, "dl": f"/jobs/{token}/download",
+                                            "missing": missing})
 
     @app.get("/api/jobs/{token}")
     def job_status(token: str):

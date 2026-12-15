@@ -4,14 +4,16 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from mulitaminer.models import RunResult
+from mulitaminer.models import RunResult, VulnRecord
+from mulitaminer.scanner_engine import all_scanners
 from mulitaminer.web import jobs
-from mulitaminer.web.app import create_app
+from mulitaminer.web.app import ESTIMATES_PER_HOUR, create_app
 
 PDF = b"%PDF-1.4 fake report body"
 KEY = "sk-super-secret-key-123"
@@ -318,6 +320,50 @@ def test_example_page_serves_a_precomputed_job(tmp_path, monkeypatch):
     with TestClient(create_app(data_dir=tmp_path / "data2", models=["deepseek"], example_dir=tmp_path / "none")) as c:
         assert c.get("/example").status_code == 404
         assert 'href="/example"' not in c.get("/").text
+
+
+def test_job_page_summarises_quality_and_names_lost_findings(client, monkeypatch):
+    def lossy_run(config, client=None, run_dir=None, doc=None, progress=None):
+        progress.segmented(3)
+        progress.chunk_done(2, 3)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        lost = [{"id": 2, "title": "<b>SMTP</b> too long line", "host": "10.0.0.1", "port": 25}]
+        (run_dir / "run.json").write_text(json.dumps({"unrecovered_blocks": lost}), encoding="utf-8")
+        record = VulnRecord(name="SMTP", severity="High")
+        return RunResult(records=[record], duration_s=1.0, block_count=3), run_dir
+
+    monkeypatch.setattr(jobs, "pipeline_run", lossy_run)
+    token = token_of(submit(client))
+    assert wait_done(client, token)["status"] == "done"
+    page = client.get(f"/jobs/{token}").text
+    assert "2 of 3 findings extracted." in page and "Not extracted: 1" in page
+    assert "&lt;b&gt;SMTP&lt;/b&gt; too long line (10.0.0.1:25)" in page   # PDF text, escaped
+    assert "1 records after merging repeats." in page
+
+
+def test_job_page_says_when_every_finding_was_extracted(client):
+    token = token_of(submit(client))
+    wait_done(client, token)
+    page = client.get(f"/jobs/{token}").text
+    assert "All 3 findings were extracted." in page and "Not extracted" not in page
+
+
+def test_estimate_counts_blocks_per_scanner_and_stores_nothing(client, tmp_path):
+    sample = Path("resources/openvas/OpenVAS_JuiceShop.pdf").read_bytes()
+    r = client.post("/api/estimate", files=[("report", ("a.pdf", sample, "application/pdf")),
+                                            ("report", ("b.pdf", PDF, "application/pdf"))])
+    assert r.status_code == 200
+    first, second = r.json()["files"]
+    assert first["blocks"]["openvas"] == 34 and set(first["blocks"]) == set(all_scanners())
+    assert second == {"error": True}   # not a readable PDF
+    assert not any((tmp_path / "jobs").iterdir())
+
+
+def test_estimate_is_rate_limited(client):
+    files = {"report": ("a.pdf", b"not a pdf", "application/pdf")}
+    for _ in range(ESTIMATES_PER_HOUR):
+        assert client.post("/api/estimate", files=files).status_code == 200
+    assert client.post("/api/estimate", files=files).status_code == 429
 
 
 def test_privacy_page_and_footer_version(client):
